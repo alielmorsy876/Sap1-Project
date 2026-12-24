@@ -1,0 +1,1362 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl" class="scroll-smooth">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SUB-1 // SAP-1 — حاسوب 8-bit | هندسة الاتصالات والإلكترونيات</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Cairo (Arabic UI) & JetBrains Mono (Technical Labels) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&family=JetBrains+Mono:wght@400;600;700;800&display=swap" rel="stylesheet" />
+
+  <style>
+    /* =====================================================================
+       CYBER-HARDWARE / LAB BENCH DESIGN TOKENS
+    ===================================================================== */
+    :root {
+      --bg: #0B0B0C;
+      --surface: #141417;
+      --surface-2: #1A1A1F;
+      --border: #2A2A32;
+      --accent: #FF5A1F;
+      --accent-soft: rgba(255, 90, 31, 0.14);
+      --accent-glow: rgba(255, 90, 31, 0.42);
+      --amber: #F59E0B;
+      --green: #22C55E;
+      --text: #F4F4F5;
+      --muted: #8E8E99;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      background-color: var(--bg);
+      color: var(--text);
+      font-family: 'Cairo', sans-serif;
+      background-image:
+        linear-gradient(to right, rgba(255, 255, 255, 0.024) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(255, 255, 255, 0.024) 1px, transparent 1px);
+      background-size: 34px 34px;
+      overflow-x: hidden;
+    }
+
+    .mono { font-family: 'JetBrains Mono', monospace; }
+
+    /* مسارات PCB المضيئة على الحواف الجانبية */
+    .pcb-edge-left,
+    .pcb-edge-right {
+      position: fixed;
+      top: 0;
+      bottom: 0;
+      width: 110px;
+      pointer-events: none;
+      z-index: 0;
+      opacity: 0.28;
+    }
+    .pcb-edge-left { left: 0; }
+    .pcb-edge-right { right: 0; transform: scaleX(-1); }
+
+    /* الألواح الهندسية الحادة */
+    .panel {
+      background: rgba(20, 20, 23, 0.94);
+      border: 1px solid var(--border);
+      border-radius: 3px;
+      position: relative;
+      transition: border-color 0.22s ease, box-shadow 0.22s ease;
+    }
+    .panel:hover {
+      border-color: rgba(255, 90, 31, 0.55);
+    }
+
+    .panel-corner {
+      border-color: rgba(255, 90, 31, 0.42);
+      box-shadow: inset 0 0 28px rgba(255, 90, 31, 0.05);
+    }
+    .panel-corner::before,
+    .panel-corner::after {
+      content: "";
+      position: absolute;
+      width: 14px;
+      height: 14px;
+      pointer-events: none;
+      z-index: 2;
+    }
+    .panel-corner::before {
+      top: -1px;
+      right: -1px;
+      border-top: 2px solid var(--accent);
+      border-right: 2px solid var(--accent);
+    }
+    .panel-corner::after {
+      bottom: -1px;
+      left: -1px;
+      border-bottom: 2px solid var(--accent);
+      border-left: 2px solid var(--accent);
+    }
+
+    /* هيدر ضبابي ثابت */
+    .nav-blur {
+      background: rgba(11, 11, 12, 0.92);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border);
+    }
+
+    /* شجرة المشروع */
+    .tree-spine { position: relative; }
+    .tree-spine::before {
+      content: "";
+      position: absolute;
+      top: 16px;
+      bottom: 16px;
+      right: 19px;
+      width: 2px;
+      background: repeating-linear-gradient(
+        to bottom,
+        var(--accent) 0px,
+        var(--accent) 7px,
+        transparent 7px,
+        transparent 13px
+      );
+      opacity: 0.6;
+    }
+
+    /* لمبات إشارات التحكم */
+    .ctrl-led {
+      background: #101014;
+      border: 1px solid #2A2A32;
+      color: #6E6E77;
+      border-radius: 2px;
+      transition: all 0.2s ease;
+    }
+    .ctrl-led.active {
+      background: rgba(255, 90, 31, 0.18);
+      border-color: var(--accent);
+      color: var(--accent);
+      box-shadow: 0 0 12px var(--accent-glow);
+      font-weight: 800;
+    }
+
+    /* وحدات محاكي SAP-1 */
+    .sap-mod {
+      background: #111115;
+      border: 1px solid #2A2A32;
+      border-radius: 3px;
+      transition: all 0.2s ease;
+    }
+    .sap-mod.active-write {
+      border-color: var(--accent);
+      box-shadow: 0 0 16px rgba(255, 90, 31, 0.28);
+    }
+    .sap-mod.active-read {
+      border-color: var(--green);
+      box-shadow: 0 0 16px rgba(34, 197, 94, 0.24);
+    }
+
+    /* شريط W-Bus */
+    .wbus-rail {
+      background: #121216;
+      border: 1px solid #2E2E38;
+      border-radius: 3px;
+      transition: all 0.22s ease;
+    }
+    .wbus-rail.active {
+      background: linear-gradient(90deg, rgba(255,90,31,0.1), rgba(255,90,31,0.28), rgba(255,90,31,0.1));
+      border-color: var(--accent);
+      box-shadow: 0 0 20px rgba(255, 90, 31, 0.28);
+    }
+
+    .bus-bit {
+      width: 24px;
+      height: 24px;
+      border: 1px solid #2E2E38;
+      background: #0B0B0C;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11px;
+      font-weight: 700;
+      color: #6B7280;
+      transition: all 0.18s ease;
+    }
+    .bus-bit.on {
+      border-color: var(--accent);
+      background: rgba(255, 90, 31, 0.22);
+      color: #FF8A5B;
+      box-shadow: 0 0 10px rgba(255, 90, 31, 0.45);
+    }
+
+    .seven-seg {
+      background: #090503;
+      border: 1px solid rgba(255, 90, 31, 0.5);
+      text-shadow: 0 0 16px rgba(255, 90, 31, 0.85);
+      letter-spacing: 0.08em;
+      border-radius: 3px;
+    }
+
+    /* Pulse Dot */
+    @keyframes pulseDot {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.35; transform: scale(0.82); }
+    }
+    .pulse-dot { animation: pulseDot 1.7s infinite; }
+
+    /* =====================================================================
+       RGB ROTATING BORDER GLOW (للكروت والصور)
+    ===================================================================== */
+    @property --rgb-angle {
+      syntax: '<angle>';
+      initial-value: 0deg;
+      inherits: false;
+    }
+
+    @keyframes rgbRotate {
+      to { --rgb-angle: 360deg; }
+    }
+
+    .rgb-card {
+      position: relative;
+      border: 1.5px solid transparent !important;
+      background:
+        linear-gradient(rgba(20, 20, 23, 0.96), rgba(20, 20, 23, 0.96)) padding-box,
+        conic-gradient(from var(--rgb-angle), #FF5A1F, #F59E0B, #22C55E, #06B6D4, #A855F7, #EC4899, #FF5A1F) border-box;
+      animation: rgbRotate 4.5s linear infinite;
+      box-shadow: 0 0 18px rgba(255, 90, 31, 0.14);
+    }
+
+    .rgb-avatar {
+      position: relative;
+      padding: 2.5px;
+      border-radius: 5px;
+      overflow: hidden;
+      background: conic-gradient(from var(--rgb-angle), #06B6D4, #A855F7, #EC4899, #FF5A1F, #F59E0B, #22C55E, #06B6D4);
+      animation: rgbRotate 3s linear infinite;
+      box-shadow: 0 0 14px rgba(168, 85, 247, 0.28), 0 0 10px rgba(255, 90, 31, 0.22);
+    }
+    .rgb-avatar > img {
+      border: none !important;
+      border-radius: 3px;
+      display: block;
+    }
+
+    /* Modal / Lightbox */
+    #lightbox {
+      display: none;
+      position: fixed;
+      inset: 0;
+      z-index: 120;
+      background: rgba(0, 0, 0, 0.92);
+      align-items: center;
+      justify-content: center;
+      padding: 1rem;
+    }
+    #lightbox.open { display: flex; }
+
+    /* Full-screen Album Modal */
+    #albumModal {
+      display: none;
+      position: fixed;
+      inset: 0;
+      z-index: 110;
+      background: rgba(8, 8, 10, 0.94);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      padding: 1rem;
+    }
+    #albumModal.open {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    /* Scrollbar */
+    ::-webkit-scrollbar { width: 8px; height: 8px; }
+    ::-webkit-scrollbar-track { background: #0B0B0C; }
+    ::-webkit-scrollbar-thumb { background: #2A2A32; }
+    ::-webkit-scrollbar-thumb:hover { background: #FF5A1F; }
+  </style>
+</head>
+<body class="antialiased selection:bg-[#FF5A1F] selection:text-black">
+
+  <!-- DECORATIVE PCB TRACES (LEFT & RIGHT) -->
+  <svg class="pcb-edge-left hidden xl:block" viewBox="0 0 110 800" fill="none" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="none">
+    <path d="M0 120 H48 L72 144 V260 L40 292 H0" stroke="#FF5A1F" stroke-width="1.5"/>
+    <circle cx="72" cy="144" r="4" fill="#0B0B0C" stroke="#FF5A1F" stroke-width="1.5"/>
+    <path d="M0 360 H35 L68 393 V520 L25 563 H0" stroke="#FF5A1F" stroke-width="1.2"/>
+    <circle cx="68" cy="393" r="3.5" fill="#FF5A1F"/>
+    <path d="M0 640 H60 L86 666 V760" stroke="#FF5A1F" stroke-width="1.2"/>
+    <circle cx="86" cy="760" r="3.5" fill="#0B0B0C" stroke="#FF5A1F" stroke-width="1.5"/>
+  </svg>
+  <svg class="pcb-edge-right hidden xl:block" viewBox="0 0 110 800" fill="none" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="none">
+    <path d="M0 120 H48 L72 144 V260 L40 292 H0" stroke="#FF5A1F" stroke-width="1.5"/>
+    <circle cx="72" cy="144" r="4" fill="#0B0B0C" stroke="#FF5A1F" stroke-width="1.5"/>
+    <path d="M0 360 H35 L68 393 V520 L25 563 H0" stroke="#FF5A1F" stroke-width="1.2"/>
+    <circle cx="68" cy="393" r="3.5" fill="#FF5A1F"/>
+    <path d="M0 640 H60 L86 666 V760" stroke="#FF5A1F" stroke-width="1.2"/>
+    <circle cx="86" cy="760" r="3.5" fill="#0B0B0C" stroke="#FF5A1F" stroke-width="1.5"/>
+  </svg>
+
+  <!-- 1. STICKY TOP NAVIGATION BAR -->
+  <header class="fixed top-0 inset-x-0 z-50 nav-blur">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
+      <a href="#hero" class="flex items-center gap-3 shrink-0">
+        <div class="w-9 h-9 bg-[#FF5A1F] text-black flex items-center justify-center font-black mono text-xs rounded-[2px]">
+          S1
+        </div>
+        <div class="leading-tight">
+          <div class="font-black text-sm tracking-wide mono text-white">SUB-1 <span class="text-[#FF5A1F]">// SAP-1</span></div>
+          <div class="text-[10px] text-[#8E8E99] mono">CCE // YEAR-2 LAB</div>
+        </div>
+      </a>
+
+      <nav class="hidden lg:flex items-center gap-1 text-xs font-bold text-[#D4D4D8]">
+        <a href="#hero" class="px-2.5 py-2 hover:text-[#FF5A1F] transition">البداية</a>
+        <a href="#supervision" class="px-2.5 py-2 hover:text-[#FF5A1F] transition">الإشراف</a>
+        <a href="#simulator" class="px-2.5 py-2 hover:text-[#FF5A1F] transition">المحاكي</a>
+        <a href="#project-tree" class="px-2.5 py-2 hover:text-[#FF5A1F] transition">شجرة المشروع</a>
+        <a href="#video" class="px-2.5 py-2 hover:text-[#FF5A1F] transition">الفيديو</a>
+        <a href="#honor" class="px-2.5 py-2 hover:text-[#FF5A1F] transition">لوحة الشرف</a>
+        <a href="#teams" class="px-2.5 py-2 hover:text-[#FF5A1F] transition">الفرق</a>
+        <a href="#gallery" class="px-2.5 py-2 hover:text-[#FF5A1F] transition">معرض الصور</a>
+      </nav>
+
+      <div class="hidden sm:flex items-center gap-2 text-[11px] mono border border-[#22C55E]/40 px-3 py-1 bg-[#22C55E]/10 text-[#22C55E] rounded-[2px]">
+        <span class="w-2 h-2 rounded-full bg-[#22C55E] pulse-dot"></span>
+        <span>STATUS: OPERATIONAL</span>
+      </div>
+
+      <button id="menuBtn" class="lg:hidden border border-[#2A2A32] bg-[#141417] px-3 py-1.5 text-sm font-bold hover:border-[#FF5A1F] rounded-[2px]" aria-label="القائمة">
+        ☰
+      </button>
+    </div>
+
+    <div id="mobileNav" class="hidden lg:hidden border-t border-[#2A2A32] bg-[#0B0B0C] px-4 py-3 space-y-1 text-sm font-bold">
+      <a href="#hero" class="mob-link block py-2 hover:text-[#FF5A1F]">البداية</a>
+      <a href="#supervision" class="mob-link block py-2 hover:text-[#FF5A1F]">الإشراف</a>
+      <a href="#simulator" class="mob-link block py-2 hover:text-[#FF5A1F]">المحاكي</a>
+      <a href="#project-tree" class="mob-link block py-2 hover:text-[#FF5A1F]">شجرة المشروع</a>
+      <a href="#video" class="mob-link block py-2 hover:text-[#FF5A1F]">الفيديو</a>
+      <a href="#honor" class="mob-link block py-2 hover:text-[#FF5A1F]">لوحة الشرف</a>
+      <a href="#teams" class="mob-link block py-2 hover:text-[#FF5A1F]">الفرق</a>
+      <a href="#gallery" class="mob-link block py-2 hover:text-[#FF5A1F]">معرض الصور</a>
+    </div>
+  </header>
+
+  <main class="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 pt-24 sm:pt-28 pb-20 space-y-24">
+
+    <!-- 2. INDUSTRIAL BENTO GRID HERO SECTION -->
+    <section id="hero" class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+      <div class="lg:col-span-8 panel panel-corner p-7 sm:p-10 flex flex-col justify-between min-h-[390px]">
+        <div>
+          <div class="flex flex-wrap items-center gap-2 mb-6">
+            <span class="px-3 py-1 bg-[#FF5A1F]/15 border border-[#FF5A1F]/40 text-[#FF5A1F] text-xs font-bold rounded-[2px]">
+              الفرقة الثانية — هندسة الاتصالات والإلكترونيات (CCE)
+            </span>
+            <span class="px-3 py-1 bg-[#1A1A1F] border border-[#2A2A32] text-[#A1A1AA] text-xs mono rounded-[2px]">
+              8-BIT BREADBOARD COMPUTER
+            </span>
+          </div>
+
+          <h1 class="text-3xl sm:text-5xl lg:text-6xl font-black leading-[1.15] tracking-tight mb-5">
+            توثيق مشروع <span class="text-[#FF5A1F] mono">SUB-1 (SAP-1)</span>
+          </h1>
+          <p class="text-[#A1A1AA] text-base sm:text-lg max-w-2xl leading-relaxed mb-8">
+            حاسوب بسيط <span class="mono text-white">8-bit</span> مبني بالكامل من شرائح <span class="mono text-[#FF5A1F]">74LSxx</span> على لوحات التجارب (<span class="mono text-white">Breadboards</span>). يوثق هذا الموقع رحلة المشروع كاملة: من التصميم النظري والمحاكاة الحية على المتصفح إلى التجميع العملي والتحقق النهائي.
+          </p>
+
+          <div class="flex flex-wrap gap-3">
+            <a href="#simulator" class="px-6 py-3 bg-[#FF5A1F] text-black font-black text-sm hover:bg-[#ff7340] transition rounded-[2px]">
+              شغّل المحاكي الحي ⚡
+            </a>
+            <a href="#video" class="px-6 py-3 border border-[#FF5A1F]/50 bg-[#FF5A1F]/10 text-[#FF5A1F] hover:bg-[#FF5A1F] hover:text-black text-sm font-bold transition rounded-[2px]">
+              فيديو رحلة البناء ▶
+            </a>
+            <a href="#gallery" class="px-6 py-3 border border-[#2A2A32] bg-[#1A1A1F] text-white hover:border-[#FF5A1F] hover:text-[#FF5A1F] text-sm font-bold transition rounded-[2px]">
+              معرض الصور (30) ←
+            </a>
+          </div>
+        </div>
+
+        <div class="pt-6 mt-8 border-t border-[#2A2A32] grid grid-cols-2 sm:grid-cols-4 gap-3">
+          <div class="bg-[#101014] border border-[#2A2A32] p-3 rounded-[2px]">
+            <div class="text-[10px] mono text-[#8E8E99]">ARCHITECTURE</div>
+            <div class="text-lg font-black mono text-[#FF5A1F]">8-bit</div>
+            <div class="text-[10px] text-[#A1A1AA]">Data &amp; W-Bus</div>
+          </div>
+          <div class="bg-[#101014] border border-[#2A2A32] p-3 rounded-[2px]">
+            <div class="text-[10px] mono text-[#8E8E99]">MEMORY</div>
+            <div class="text-lg font-black mono text-white">16 Bytes</div>
+            <div class="text-[10px] text-[#A1A1AA]">RAM (16 × 8)</div>
+          </div>
+          <div class="bg-[#101014] border border-[#2A2A32] p-3 rounded-[2px]">
+            <div class="text-[10px] mono text-[#8E8E99]">LOGIC CHIPS</div>
+            <div class="text-lg font-black mono text-[#FF5A1F]">42+ ICs</div>
+            <div class="text-[10px] text-[#A1A1AA]">74LSxx Series</div>
+          </div>
+          <div class="bg-[#101014] border border-[#2A2A32] p-3 rounded-[2px]">
+            <div class="text-[10px] mono text-[#8E8E99]">CONNECTIONS</div>
+            <div class="text-lg font-black mono text-white">240+ Wires</div>
+            <div class="text-[10px] text-[#A1A1AA]">Solid-Core Jumpers</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="lg:col-span-4 panel p-5 sm:p-6 flex flex-col justify-between bg-[#111114]">
+        <div class="flex items-center justify-between border-b border-[#2A2A32] pb-3 mb-4">
+          <span class="mono text-xs text-[#FF5A1F] font-bold">LIVE_BUS_PREVIEW</span>
+          <span class="mono text-[10px] text-[#22C55E] border border-[#22C55E]/40 bg-[#22C55E]/10 px-2 py-0.5 rounded-[2px]">TTL 5V</span>
+        </div>
+
+        <svg viewBox="0 0 320 220" class="w-full h-auto my-2" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <rect x="4" y="4" width="312" height="212" rx="3" fill="#0B0B0C" stroke="#2A2A32" stroke-width="1"/>
+          <rect x="144" y="18" width="32" height="184" fill="#1A1A1F" stroke="#FF5A1F" stroke-width="1.2"/>
+          <text x="160" y="112" fill="#FF5A1F" font-family="JetBrains Mono" font-size="10" font-weight="bold" text-anchor="middle" transform="rotate(-90 160 112)">W-BUS (8-BIT)</text>
+
+          <rect x="20" y="24" width="96" height="40" fill="#141417" stroke="#2A2A32"/>
+          <text x="68" y="48" fill="#F4F4F5" font-family="JetBrains Mono" font-size="10" font-weight="bold" text-anchor="middle">PC (74LS161)</text>
+          <line x1="116" y1="44" x2="144" y2="44" stroke="#FF5A1F" stroke-width="1.5"/>
+
+          <rect x="20" y="88" width="96" height="40" fill="#141417" stroke="#2A2A32"/>
+          <text x="68" y="112" fill="#F4F4F5" font-family="JetBrains Mono" font-size="10" font-weight="bold" text-anchor="middle">MAR + RAM</text>
+          <line x1="116" y1="108" x2="144" y2="108" stroke="#22C55E" stroke-width="1.5"/>
+
+          <rect x="20" y="152" width="96" height="40" fill="#141417" stroke="#2A2A32"/>
+          <text x="68" y="176" fill="#F4F4F5" font-family="JetBrains Mono" font-size="10" font-weight="bold" text-anchor="middle">IR (OPCODE)</text>
+          <line x1="116" y1="172" x2="144" y2="172" stroke="#F59E0B" stroke-width="1.5"/>
+
+          <rect x="204" y="24" width="96" height="40" fill="#141417" stroke="#2A2A32"/>
+          <text x="252" y="48" fill="#F4F4F5" font-family="JetBrains Mono" font-size="10" font-weight="bold" text-anchor="middle">A-REGISTER</text>
+          <line x1="176" y1="44" x2="204" y2="44" stroke="#FF5A1F" stroke-width="1.5"/>
+
+          <rect x="204" y="88" width="96" height="40" fill="#141417" stroke="#2A2A32"/>
+          <text x="252" y="112" fill="#F4F4F5" font-family="JetBrains Mono" font-size="10" font-weight="bold" text-anchor="middle">ALU (283/86)</text>
+          <line x1="176" y1="108" x2="204" y2="108" stroke="#FF5A1F" stroke-width="1.5"/>
+
+          <rect x="204" y="152" width="96" height="40" fill="#141417" stroke="#2A2A32"/>
+          <text x="252" y="176" fill="#F4F4F5" font-family="JetBrains Mono" font-size="10" font-weight="bold" text-anchor="middle">OUT DISPLAY</text>
+          <line x1="176" y1="172" x2="204" y2="172" stroke="#22C55E" stroke-width="1.5"/>
+        </svg>
+
+        <div class="mt-4 pt-3 border-t border-[#2A2A32] space-y-1.5 text-xs mono">
+          <div class="flex justify-between"><span class="text-[#8E8E99]">CONTROL WORD</span><span class="text-white">12-BIT HARDWIRED</span></div>
+          <div class="flex justify-between"><span class="text-[#8E8E99]">T-STATES / CYCLE</span><span class="text-[#FF5A1F]">T1 → T6</span></div>
+          <div class="flex justify-between"><span class="text-[#8E8E99]">CLOCK MODULE</span><span class="text-white">555 ASTABLE / STEP</span></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. ACADEMIC SUPERVISION SECTION -->
+    <section id="supervision" class="space-y-8">
+      <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-[#2A2A32] pb-4">
+        <div>
+          <div class="mono text-xs text-[#FF5A1F] mb-1">// 01_ACADEMIC_SUPERVISION</div>
+          <h2 class="text-2xl sm:text-4xl font-black">الإشراف الأكاديمي</h2>
+        </div>
+        <span class="text-xs text-[#8E8E99]">اضغط على أي بطاقة للمعاينة المكبرة</span>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-6 max-w-4xl mx-auto">
+        <div
+          class="panel panel-corner rgb-card p-7 flex flex-col items-center text-center cursor-pointer group"
+          onclick="openLightbox('WhatsApp Image 2026-12-24 at 12.34.58 AM.jpeg', 'أ.د. المهدي مرعي — المشرف الأكاديمي الرئيسي')"
+        >
+          <span class="mono text-[10px] text-[#FF5A1F] border border-[#FF5A1F]/40 bg-[#FF5A1F]/10 px-2.5 py-0.5 mb-5 rounded-[2px]">PROJECT SUPERVISOR</span>
+          <div class="rgb-avatar w-36 h-36 mb-5">
+            <img
+              src="WhatsApp Image 2026-12-24 at 12.34.58 AM.jpeg"
+              onerror="this.src='https://placehold.co/360x360/141417/FF5A1F?text=DR'"
+              alt="أ.د. المهدي مرعي"
+              class="w-full h-full object-cover transition bg-[#1A1A1F]"
+              style="object-position: 50% 56%;"
+            />
+          </div>
+          <h3 class="text-2xl font-black text-white">أ.د. المهدي مرعي</h3>
+          <p class="text-sm text-[#FF5A1F] font-bold mono mt-1">Assis. Prof. Dr. Elmahdy Maree</p>
+          <p class="text-xs text-[#8E8E99] mt-2">المشرف الأكاديمي الرئيسي — هندسة الاتصالات والإلكترونيات</p>
+        </div>
+
+        <div
+          class="panel rgb-card p-7 flex flex-col items-center text-center cursor-pointer group"
+          onclick="openLightbox('WhatsApp Image 2026-12-24 at 12.34.57 AM (3).jpeg', 'م. إسراء شتات — المعيدة المشرفة')"
+        >
+          <span class="mono text-[10px] text-amber-400 border border-amber-400/40 bg-amber-400/10 px-2.5 py-0.5 mb-5 rounded-[2px]">TEACHING ASSISTANT</span>
+          <div class="rgb-avatar w-36 h-36 mb-5">
+            <img
+              src="WhatsApp Image 2026-12-24 at 12.34.57 AM (3).jpeg"
+              onerror="this.src='https://placehold.co/360x360/141417/F59E0B?text=IS'"
+              alt="م. إسراء شتات"
+              class="w-full h-full object-cover transition bg-[#1A1A1F]"
+              style="object-position: 50% 25%;"
+            />
+          </div>
+          <h3 class="text-2xl font-black text-white">م. إسراء شتات</h3>
+          <p class="text-sm text-amber-400 font-bold mono mt-1">Eng. Esraa Shatat</p>
+          <p class="text-xs text-[#8E8E99] mt-2">المعيدة المشرفة — المتابعة العملية والتحقق من الدوائر</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- 7. HONOR ROLL SECTION (بعد الإشراف الأكاديمي مباشرة) -->
+    <section id="honor" class="space-y-8">
+      <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-[#2A2A32] pb-4">
+        <div>
+          <div class="mono text-xs text-[#FF5A1F] mb-1">// 05_HONOR_ROLL</div>
+          <h2 class="text-2xl sm:text-4xl font-black">لوحة الشرف — فريق العمل الأساسي</h2>
+        </div>
+        <span class="mono text-xs text-[#FF5A1F] border border-[#FF5A1F]/40 bg-[#FF5A1F]/10 px-3 py-1 rounded-[2px]">CORE_TEAM: 08</span>
+      </div>
+
+      <div class="flex justify-center">
+        <div class="panel panel-corner rgb-card p-5 w-full max-w-md flex items-center gap-5 cursor-pointer" onclick="openLightbox('WhatsApp Image 2026-12-23 at 12.49.01 PM.jpeg', 'Omar Ehab — Team Leader')">
+          <div class="rgb-avatar w-24 h-24 sm:w-28 sm:h-28 shrink-0">
+            <img src="WhatsApp Image 2026-12-23 at 12.49.01 PM.jpeg" onerror="this.src='https://placehold.co/300x300/141417/FF5A1F?text=OE'" alt="Omar Ehab" class="w-full h-full object-cover bg-[#1A1A1F]" style="object-position: 46% 35%;" />
+          </div>
+          <div>
+            <span class="inline-block bg-[#FF5A1F] text-black font-black mono text-[10px] px-2 py-0.5 mb-2 rounded-[2px]">TEAM LEADER</span>
+            <h3 class="text-2xl font-black text-white">Omar Ehab</h3>
+            <p class="text-xs text-[#8E8E99] mt-1">قيادة المشروع والتنسيق العام</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
+        <div class="panel rgb-card p-4 flex items-center gap-4 cursor-pointer" onclick="openLightbox('WhatsApp Image 2026-12-23 at 2.27.01 PM.jpeg', 'Somia Mohamed — Moderator (Team 1)')">
+          <div class="rgb-avatar w-20 h-20 shrink-0">
+            <img src="WhatsApp Image 2026-12-23 at 2.27.01 PM.jpeg" onerror="this.src='https://placehold.co/240x240/141417/FF5A1F?text=SM'" alt="Somia Mohamed" class="w-full h-full object-cover bg-[#1A1A1F]" style="object-position: 50% 22%;" />
+          </div>
+          <div>
+            <span class="mono text-[10px] text-[#FF5A1F] font-bold">Moderator (Team 1)</span>
+            <h3 class="text-lg font-black text-white mt-0.5">Somia Mohamed</h3>
+          </div>
+        </div>
+
+        <div class="panel rgb-card p-4 flex items-center gap-4 cursor-pointer" onclick="openLightbox('WhatsApp Image 2026-12-23 at 2.27.00 PM.jpeg', 'Abdelgwad Elkholi — Moderator (Team 2)')">
+          <div class="rgb-avatar w-20 h-20 shrink-0">
+            <img src="WhatsApp Image 2026-12-23 at 2.27.00 PM.jpeg" onerror="this.src='https://placehold.co/240x240/141417/FF5A1F?text=AE'" alt="Abdelgwad Elkholi" class="w-full h-full object-cover bg-[#1A1A1F]" style="object-position: 50% 25%;" />
+          </div>
+          <div>
+            <span class="mono text-[10px] text-[#FF5A1F] font-bold">Moderator (Team 2)</span>
+            <h3 class="text-lg font-black text-white mt-0.5">Abdelgwad Elkholi</h3>
+          </div>
+        </div>
+
+        <div class="panel rgb-card p-4 flex items-center gap-4 cursor-pointer" onclick="openLightbox('WhatsApp Image 2026-12-23 at 2.27.00 PM(1).jpeg', 'Ahmed Mohy — Moderator (Team 3)')">
+          <div class="rgb-avatar w-20 h-20 shrink-0">
+            <img src="WhatsApp Image 2026-12-23 at 2.27.00 PM(1).jpeg" onerror="this.src='https://placehold.co/240x240/141417/FF5A1F?text=AM'" alt="Ahmed Mohy" class="w-full h-full object-cover bg-[#1A1A1F]" style="object-position: 33% 45%;" />
+          </div>
+          <div>
+            <span class="mono text-[10px] text-[#FF5A1F] font-bold">Moderator (Team 3)</span>
+            <h3 class="text-lg font-black text-white mt-0.5">Ahmed Mohy</h3>
+          </div>
+        </div>
+
+        <div class="panel rgb-card p-4 flex items-center gap-4 cursor-pointer" onclick="openLightbox('WhatsApp Image 2026-12-24 at 1.02.32 AM.jpeg', 'Ali Abdelrahim Ahmed — Web Designer | Honor Roll')">
+          <div class="rgb-avatar w-20 h-20 shrink-0">
+            <img src="WhatsApp Image 2026-12-24 at 1.02.32 AM.jpeg" onerror="this.src='https://placehold.co/240x240/141417/FF5A1F?text=AA'" alt="Ali Abdelrahim Ahmed" class="w-full h-full object-cover bg-[#1A1A1F]" style="object-position: 50% 45%;" />
+          </div>
+          <div>
+            <div class="flex flex-wrap items-center gap-1.5 mb-1">
+              <span class="inline-block bg-[#FF5A1F] text-black font-black mono text-[10px] px-2 py-0.5 rounded-[2px]">Web Designer</span>
+              <span class="mono text-[10px] text-[#FF5A1F] font-bold">Honor Roll</span>
+            </div>
+            <h3 class="text-lg font-black text-white mt-0.5">Ali Abdelrahim Ahmed</h3>
+          </div>
+        </div>
+
+        <div class="panel rgb-card p-4 flex items-center gap-4 cursor-pointer" onclick="openLightbox('WhatsApp Image 2026-12-23 at 2.33.12 PM.jpeg', 'Menatallah Mohamed — Best Member (Team 1)')">
+          <div class="rgb-avatar w-20 h-20 shrink-0">
+            <img src="WhatsApp Image 2026-12-23 at 2.33.12 PM.jpeg" onerror="this.src='https://placehold.co/240x240/141417/F59E0B?text=MM'" alt="Menatallah Mohamed" class="w-full h-full object-cover bg-[#1A1A1F]" style="object-position: 50% 30%;" />
+          </div>
+          <div>
+            <span class="mono text-[10px] text-amber-400 font-bold">Best Member (Team 1)</span>
+            <h3 class="text-lg font-black text-white mt-0.5">Menatallah Mohamed</h3>
+          </div>
+        </div>
+
+        <div class="panel rgb-card p-4 flex items-center gap-4 cursor-pointer" onclick="openLightbox('WhatsApp Image 2026-12-23 at 2.33.32 PM.jpeg', 'Sara Ata — Best Member (Team 2)')">
+          <div class="rgb-avatar w-20 h-20 shrink-0">
+            <img src="WhatsApp Image 2026-12-23 at 2.33.32 PM.jpeg" onerror="this.src='https://placehold.co/240x240/141417/F59E0B?text=SA'" alt="Sara Ata" class="w-full h-full object-cover bg-[#1A1A1F]" style="object-position: 50% 45%;" />
+          </div>
+          <div>
+            <span class="mono text-[10px] text-amber-400 font-bold">Best Member (Team 2)</span>
+            <h3 class="text-lg font-black text-white mt-0.5">Sara Ata</h3>
+          </div>
+        </div>
+
+        <div class="panel rgb-card p-4 flex items-center gap-4 cursor-pointer" onclick="openLightbox('WhatsApp Image 2026-12-23 at 2.34.28 PM.jpeg', 'Basmala Mahmoud — Best Member (Team 3)')">
+          <div class="rgb-avatar w-20 h-20 shrink-0">
+            <img src="WhatsApp Image 2026-12-23 at 2.34.28 PM.jpeg" onerror="this.src='https://placehold.co/240x240/141417/F59E0B?text=BM'" alt="Basmala Mahmoud" class="w-full h-full object-cover bg-[#1A1A1F]" style="object-position: 50% 40%;" />
+          </div>
+          <div>
+            <span class="mono text-[10px] text-amber-400 font-bold">Best Member (Team 3)</span>
+            <h3 class="text-lg font-black text-white mt-0.5">Basmala Mahmoud</h3>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4. INTERACTIVE LIVE SAP-1 8-BIT SIMULATOR -->
+    <section id="simulator" class="space-y-8">
+      <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-[#2A2A32] pb-4">
+        <div>
+          <div class="mono text-xs text-[#FF5A1F] mb-1">// 02_LIVE_SAP1_SIMULATOR</div>
+          <h2 class="text-2xl sm:text-4xl font-black">المحاكي الحي — <span class="text-[#FF5A1F] mono">Live SAP-1 Simulator</span></h2>
+        </div>
+        <div class="flex items-center gap-2 text-xs mono border border-[#FF5A1F]/40 bg-[#FF5A1F]/10 text-[#FF5A1F] px-3 py-1.5 rounded-[2px]">
+          <span class="w-2 h-2 rounded-full bg-[#FF5A1F] pulse-dot"></span>
+          <span>T-STATE: <strong id="tStateBadge">T1</strong></span>
+        </div>
+      </div>
+
+      <div class="panel panel-corner p-4 sm:p-6 space-y-5">
+        <!-- Toolbar Controls -->
+        <div class="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-[#2A2A32]">
+          <div class="flex flex-wrap items-center gap-2">
+            <select id="presetSelect" class="bg-[#1A1A1F] border border-[#2A2A32] text-sm font-bold px-3 py-2 rounded-[2px] focus:outline-none focus:border-[#FF5A1F]">
+              <option value="add">1. برنامج الجمع: 14 + 28 = 42</option>
+              <option value="sub">2. برنامج الطرح: 30 - 12 = 18</option>
+              <option value="countdown">3. برنامج العد التنازلي (Countdown)</option>
+            </select>
+            <button id="stepBtn" class="px-4 py-2 bg-[#FF5A1F] text-black font-black text-xs sm:text-sm hover:bg-[#ff7340] transition rounded-[2px]">
+              Step (T-State)
+            </button>
+            <button id="runBtn" class="px-4 py-2 border border-[#FF5A1F] text-[#FF5A1F] font-bold text-xs sm:text-sm hover:bg-[#FF5A1F] hover:text-black transition rounded-[2px]">
+              Run (تشغيل)
+            </button>
+            <button id="resetBtn" class="px-4 py-2 border border-[#2A2A32] text-[#D4D4D8] font-bold text-xs sm:text-sm hover:border-[#FF5A1F] transition rounded-[2px]">
+              Reset
+            </button>
+          </div>
+          <div class="flex items-center gap-2 text-xs mono text-[#8E8E99]">
+            <span>SPEED</span>
+            <input id="speedSlider" type="range" min="150" max="1500" step="50" value="650" class="accent-[#FF5A1F] w-24 sm:w-28" />
+            <span id="speedLabel" class="text-white w-14 text-left">650ms</span>
+          </div>
+        </div>
+
+        <!-- Glowing 8-bit W-Bus Visualization -->
+        <div id="wbusRail" class="wbus-rail p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div class="flex items-center gap-3">
+            <span class="mono text-xs font-black text-[#FF5A1F]">W-BUS (8-BIT)</span>
+            <span id="wbusSource" class="text-[11px] mono text-[#8E8E99] border border-[#2A2A32] px-2 py-0.5 bg-[#0B0B0C]">IDLE</span>
+          </div>
+          <div class="flex flex-wrap items-center gap-3">
+            <div id="wbusBits" class="flex items-center gap-1" dir="ltr"></div>
+            <span id="wbusHex" class="mono text-xs px-2 py-1 bg-[#0B0B0C] border border-[#FF5A1F]/50 text-[#FF5A1F] font-bold">0x00</span>
+            <span id="wbusDec" class="mono text-xs text-[#A1A1AA]">DEC: 0</span>
+          </div>
+        </div>
+
+        <!-- Registers + Editable RAM Grid -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+          <div class="lg:col-span-3 space-y-3">
+            <div id="mod-PC" class="sap-mod p-3.5">
+              <div class="flex items-center justify-between mb-1">
+                <span class="text-xs font-bold">Program Counter</span>
+                <span class="mono text-[10px] text-[#FF5A1F]">PC (4-bit)</span>
+              </div>
+              <div class="flex items-baseline justify-between mono">
+                <span id="val-PC-bin" class="text-lg font-black">0000</span>
+                <div class="text-[11px] text-[#8E8E99]">
+                  <span id="val-PC-hex">0x0</span> | <span id="val-PC-dec" class="text-white">0</span>
+                </div>
+              </div>
+            </div>
+
+            <div id="mod-MAR" class="sap-mod p-3.5">
+              <div class="flex items-center justify-between mb-1">
+                <span class="text-xs font-bold">Memory Addr Reg</span>
+                <span class="mono text-[10px] text-[#FF5A1F]">MAR (4-bit)</span>
+              </div>
+              <div class="flex items-baseline justify-between mono">
+                <span id="val-MAR-bin" class="text-lg font-black">0000</span>
+                <div class="text-[11px] text-[#8E8E99]">
+                  <span id="val-MAR-hex">0x0</span> | <span id="val-MAR-dec" class="text-white">0</span>
+                </div>
+              </div>
+            </div>
+
+            <div id="mod-IR" class="sap-mod p-3.5">
+              <div class="flex items-center justify-between mb-1">
+                <span class="text-xs font-bold">Instruction Reg</span>
+                <span class="mono text-[10px] text-[#FF5A1F]">IR (8-bit)</span>
+              </div>
+              <div class="flex items-baseline justify-between mono">
+                <span id="val-IR-bin" class="text-sm font-black">0000 0000</span>
+                <span id="val-IR-asm" class="text-xs text-[#FF5A1F] font-bold">NOP 0</span>
+              </div>
+              <div class="text-[10px] mono text-[#8E8E99] mt-1 flex justify-between">
+                <span id="val-IR-hex">HEX: 0x00</span>
+                <span id="val-IR-dec">DEC: 0</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="lg:col-span-5 grid grid-cols-1 sm:grid-cols-2 gap-3 content-start">
+            <div id="mod-A" class="sap-mod p-3.5">
+              <div class="flex items-center justify-between mb-1">
+                <span class="text-xs font-bold">A Register</span>
+                <span class="mono text-[10px] text-[#FF5A1F]">8-bit ACC</span>
+              </div>
+              <div class="mono text-base font-black" id="val-A-bin">0000 0000</div>
+              <div class="text-[11px] mono text-[#8E8E99] mt-1 flex justify-between">
+                <span id="val-A-hex">0x00</span>
+                <span class="text-[#FF5A1F] font-bold">DEC: <span id="val-A-dec">0</span></span>
+              </div>
+            </div>
+
+            <div id="mod-B" class="sap-mod p-3.5">
+              <div class="flex items-center justify-between mb-1">
+                <span class="text-xs font-bold">B Register</span>
+                <span class="mono text-[10px] text-[#FF5A1F]">8-bit REG</span>
+              </div>
+              <div class="mono text-base font-black" id="val-B-bin">0000 0000</div>
+              <div class="text-[11px] mono text-[#8E8E99] mt-1 flex justify-between">
+                <span id="val-B-hex">0x00</span>
+                <span class="text-[#FF5A1F] font-bold">DEC: <span id="val-B-dec">0</span></span>
+              </div>
+            </div>
+
+            <div id="mod-ALU" class="sap-mod p-3.5 sm:col-span-2">
+              <div class="flex items-center justify-between mb-2">
+                <span class="text-xs font-bold">ALU (Adder / Subtractor)</span>
+                <span id="alu-mode" class="mono text-[10px] px-2 py-0.5 bg-[#1A1A1F] border border-[#2A2A32] text-[#FF5A1F]">SU=0 (ADD)</span>
+              </div>
+              <div class="flex flex-wrap items-baseline justify-between gap-2 mono">
+                <span id="val-ALU-bin" class="text-lg font-black">0000 0000</span>
+                <div class="text-xs text-[#8E8E99]">
+                  <span id="val-ALU-hex" class="ml-2">0x00</span>
+                  <span>DEC: <strong id="val-ALU-dec" class="text-white text-sm">0</strong></span>
+                </div>
+              </div>
+            </div>
+
+            <div id="mod-OUT" class="sap-mod p-4 sm:col-span-2 flex items-center justify-between gap-4">
+              <div>
+                <div class="text-xs font-bold">Output Register</div>
+                <div class="mono text-[10px] text-[#FF5A1F] mb-1">7-SEGMENT DISPLAY</div>
+                <div id="val-OUT-bin" class="mono text-sm text-[#A1A1AA]">0000 0000</div>
+                <div id="val-OUT-hex" class="mono text-[11px] text-[#8E8E99]">HEX: 0x00</div>
+              </div>
+              <div class="seven-seg px-5 py-2 mono text-4xl font-black text-[#FF5A1F] min-w-[106px] text-center">
+                <span id="val-OUT-dec">00</span>
+              </div>
+            </div>
+          </div>
+
+          <div id="mod-RAM" class="lg:col-span-4 sap-mod p-3.5">
+            <div class="flex items-center justify-between mb-2">
+              <span class="text-xs font-bold">RAM (16 Bytes Editable)</span>
+              <span class="mono text-[10px] text-[#8E8E99]">ADDR : HEX</span>
+            </div>
+            <div id="ramGrid" class="grid grid-cols-2 gap-1.5 max-h-[268px] overflow-y-auto pl-1 mono text-[11px]"></div>
+          </div>
+        </div>
+
+        <!-- 12 Control Word Signals -->
+        <div class="bg-[#0F0F12] border border-[#2A2A32] p-3.5 rounded-[2px]">
+          <div class="flex items-center justify-between mb-2.5">
+            <span class="text-xs font-bold">كلمة التحكم — 12 إشارة (Control Word Signals)</span>
+            <span id="haltedBadge" class="hidden mono text-[10px] px-2 py-0.5 bg-red-500/20 border border-red-500 text-red-400">HALTED (HLT)</span>
+          </div>
+          <div id="ctrlSignals" class="grid grid-cols-4 sm:grid-cols-6 lg:grid-cols-12 gap-2 text-center mono text-xs">
+            <div class="ctrl-led py-1.5" data-sig="Cp">Cp</div>
+            <div class="ctrl-led py-1.5" data-sig="Ep">Ep</div>
+            <div class="ctrl-led py-1.5" data-sig="Lm">Lm</div>
+            <div class="ctrl-led py-1.5" data-sig="Ce">Ce</div>
+            <div class="ctrl-led py-1.5" data-sig="Li">Li</div>
+            <div class="ctrl-led py-1.5" data-sig="Ei">Ei</div>
+            <div class="ctrl-led py-1.5" data-sig="La">La</div>
+            <div class="ctrl-led py-1.5" data-sig="Ea">Ea</div>
+            <div class="ctrl-led py-1.5" data-sig="Su">Su</div>
+            <div class="ctrl-led py-1.5" data-sig="Eu">Eu</div>
+            <div class="ctrl-led py-1.5" data-sig="Lb">Lb</div>
+            <div class="ctrl-led py-1.5" data-sig="Lo">Lo</div>
+          </div>
+        </div>
+
+        <!-- Execution Log -->
+        <div class="bg-[#09090B] border border-[#2A2A32] p-3.5 rounded-[2px]">
+          <div class="mono text-[10px] text-[#FF5A1F] mb-1">// MICRO_OPERATION_LOG</div>
+          <div id="execLog" class="text-xs sm:text-sm text-[#D4D4D8] font-semibold">
+            المحاكاة جاهزة — اضغط <span class="text-[#FF5A1F]">Step</span> أو <span class="text-[#FF5A1F]">Run</span> لبدء دورة الجلب والتنفيذ.
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 5.5 INTERACTIVE PROJECT TREE -->
+    <section id="project-tree" class="space-y-6">
+      <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-[#2A2A32] pb-4">
+        <div>
+          <div class="mono text-xs text-[#FF5A1F] mb-1">// 03B_PROJECT_TREE</div>
+          <h2 class="text-2xl sm:text-4xl font-black">شجرة المشروع التفاعلية</h2>
+        </div>
+        <span class="text-xs text-[#8E8E99]">اضغط على أي فرع لعرض التفاصيل</span>
+      </div>
+
+      <div class="panel p-6 tree-spine space-y-4">
+        <button type="button" onclick="selectTreeNode('ROOT', 'SUB-1 // SAP-1 8-Bit Computer — هيكل متكامل يجمع بين وحدة التحكم والذاكرة والـ ALU على ناقل W-Bus مشترك.')" class="w-full text-right flex items-center gap-4 p-3 bg-[#1A1A1F] border border-[#2A2A32] hover:border-[#FF5A1F] rounded-[2px] transition">
+          <span class="w-3 h-3 rounded-full bg-[#FF5A1F] shrink-0"></span>
+          <span class="mono text-xs text-[#FF5A1F] font-bold">ROOT</span>
+          <span class="font-black text-white">SUB-1 Architecture</span>
+        </button>
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-3 pr-8">
+          <button type="button" onclick="selectTreeNode('TIMING', '555 Clock + Ring Counter (T1–T6) لتوليد نبضات التزامن وخطوات الجلب والتنفيذ.')" class="p-3 bg-[#111115] border border-[#2A2A32] hover:border-[#FF5A1F] rounded-[2px] text-right transition">
+            <div class="mono text-[10px] text-[#FF5A1F]">01 // TIMING</div>
+            <div class="font-bold text-sm text-white mt-0.5">Clock &amp; Control Matrix</div>
+          </button>
+          <button type="button" onclick="selectTreeNode('DATAPATH', 'PC, MAR, RAM (16x8), IR, A, B, ALU (74LS283/86), OUT على ناقل W-Bus بعرض 8-bit.')" class="p-3 bg-[#111115] border border-[#2A2A32] hover:border-[#FF5A1F] rounded-[2px] text-right transition">
+            <div class="mono text-[10px] text-[#FF5A1F]">02 // DATAPATH</div>
+            <div class="font-bold text-sm text-white mt-0.5">Registers &amp; W-Bus</div>
+          </button>
+          <button type="button" onclick="selectTreeNode('VERIFY', 'اختبار كل موديول على حدة ثم ربط اللوحات بالكامل والتحقق من البرامج الثلاثة.')" class="p-3 bg-[#111115] border border-[#2A2A32] hover:border-[#FF5A1F] rounded-[2px] text-right transition">
+            <div class="mono text-[10px] text-[#FF5A1F]">03 // VERIFY</div>
+            <div class="font-bold text-sm text-white mt-0.5">Lab Bench &amp; QA</div>
+          </button>
+        </div>
+        <div id="treeDetail" class="mr-8 p-3.5 bg-[#0B0B0C] border border-[#FF5A1F]/40 rounded-[2px] text-xs text-[#D4D4D8] mono">
+          [ROOT] SUB-1 // SAP-1 8-Bit Computer — اختر أي فرع لاستعراض دوره الهندسي.
+        </div>
+      </div>
+    </section>
+
+    <!-- 8. FULL TEAMS DIRECTORY -->
+    <section id="teams" class="space-y-6">
+      <div class="flex flex-col md:flex-row md:items-end justify-between gap-4 border-b border-[#2A2A32] pb-4">
+        <div>
+          <div class="mono text-xs text-[#FF5A1F] mb-1">// 06_FULL_TEAMS_DIRECTORY</div>
+          <h2 class="text-2xl sm:text-4xl font-black">قوائم الفرق الكاملة</h2>
+        </div>
+
+        <div class="w-full md:w-80">
+          <input
+            id="teamSearch"
+            type="text"
+            placeholder="ابحث بأي اسم داخل الفرق الثلاثة..."
+            class="w-full bg-[#141417] border border-[#2A2A32] px-4 py-2.5 text-sm text-white placeholder-[#8E8E99] rounded-[2px] focus:outline-none focus:border-[#FF5A1F]"
+          />
+        </div>
+      </div>
+
+      <div id="teamsContainer" class="grid grid-cols-1 lg:grid-cols-3 gap-6"></div>
+    </section>
+
+    <!-- 6. DEDICATED BUILD VIDEO SECTION (تحت مع الصور) -->
+    <section id="video" class="space-y-8">
+      <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-[#2A2A32] pb-4">
+        <div>
+          <div class="mono text-xs text-[#FF5A1F] mb-1">// 04_BUILD_JOURNEY_VIDEO</div>
+          <h2 class="text-2xl sm:text-4xl font-black">فيديو رحلة البناء والتنفيذ</h2>
+        </div>
+        <span class="mono text-xs text-[#FF5A1F] border border-[#FF5A1F]/40 bg-[#FF5A1F]/10 px-3 py-1 rounded-[2px]">video_1.mov // 00:55</span>
+      </div>
+
+      <div class="panel panel-corner p-4 sm:p-6 bg-[#111114]">
+        <div class="relative w-full aspect-video bg-black border border-[#2A2A32] overflow-hidden rounded-[3px]">
+          <video controls playsinline preload="metadata" class="w-full h-full object-contain bg-black">
+            <source src="IMG_1145.mp4" type="video/mp4" />
+            <source src="IMG_1145.MOV" type="video/mp4" />
+            <source src="IMG_1145.MOV" type="video/quicktime" />
+            متصفحك لا يدعم تشغيل الفيديو. يرجى تحويل <code>IMG_1145.MOV</code> إلى <code>IMG_1145.mp4</code> بجانب <code>index.html</code>.
+          </video>
+        </div>
+        <div class="mt-4 flex flex-wrap items-center justify-between gap-3 text-xs text-[#8E8E99]">
+          <span class="font-bold text-[#D4D4D8]">جانب من عمل فريقنا في مشروع SUB-1 / SAP-1 — من التجهيز والتوصيل حتى الاختبار النهائي</span>
+          <span class="mono text-[#FF5A1F]">HTML5 VIDEO PLAYER (.MOV + MP4 FALLBACK)</span>
+        </div>
+        <p class="mt-2 text-[11px] text-[#8E8E99]">
+          ملاحظة لـ GitHub Pages: صيغة <span class="mono text-white">.mov</span> قد لا تعمل في كل المتصفحات (خصوصاً Chrome/Linux)؛ يُفضّل تحويلها إلى <span class="mono text-[#FF5A1F]">video_1.mp4</span> (H.264/AAC) لأقصى توافق على GitHub Pages وSafari وChrome.
+        </p>
+      </div>
+    </section>
+
+    <!-- 9. COMPACT ALBUM / FOLDER CARD FOR PHOTO GALLERY (30 PHOTOS) -->
+    <section id="gallery" class="space-y-6">
+      <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-[#2A2A32] pb-4">
+        <div>
+          <div class="mono text-xs text-[#FF5A1F] mb-1">// 07_PHOTO_ALBUM_30_SHOTS</div>
+          <h2 class="text-2xl sm:text-4xl font-black">معرض الصور</h2>
+        </div>
+        <span class="mono text-xs text-[#22C55E] border border-[#22C55E]/40 bg-[#22C55E]/10 px-3 py-1 rounded-[2px]">ALBUM: 30 PHOTOS</span>
+      </div>
+
+      <button
+        type="button"
+        id="openAlbumBtn"
+        onclick="openAlbum()"
+        class="w-full text-right panel panel-corner p-6 sm:p-8 bg-[#111114] hover:border-[#FF5A1F] transition group flex flex-col md:flex-row items-start md:items-center justify-between gap-6 cursor-pointer"
+      >
+        <div class="flex items-center gap-5">
+          <div class="relative w-28 h-24 sm:w-32 sm:h-24 shrink-0">
+            <div class="absolute inset-0 translate-x-2 -translate-y-2 border border-[#2A2A32] bg-[#16161B] rounded-[3px] overflow-hidden opacity-60">
+              <img src="WhatsApp Image 2026-12-24 at 12.34.51 AM (1).jpeg" onerror="this.style.display='none'" alt="" class="w-full h-full object-cover" />
+            </div>
+            <div class="absolute inset-0 translate-x-1 -translate-y-1 border border-[#2A2A32] bg-[#1A1A1F] rounded-[3px] overflow-hidden opacity-80">
+              <img src="WhatsApp Image 2026-12-24 at 12.34.52 AM.jpeg" onerror="this.style.display='none'" alt="" class="w-full h-full object-cover" />
+            </div>
+            <div class="relative w-full h-full border-2 border-[#FF5A1F] bg-[#0B0B0C] rounded-[3px] overflow-hidden">
+              <img src="WhatsApp Image 2026-12-24 at 12.34.51 AM.jpeg" onerror="this.src='https://placehold.co/240x180/141417/FF5A1F?text=ALBUM'" alt="ألبوم معرض الصور" class="w-full h-full object-cover group-hover:scale-105 transition duration-300" />
+              <span class="absolute bottom-1 right-1 mono text-[10px] bg-black/85 text-[#FF5A1F] px-1.5 py-0.5 border border-[#FF5A1F]/40">30</span>
+            </div>
+          </div>
+
+          <div class="space-y-1.5">
+            <div class="mono text-[11px] text-[#FF5A1F] font-bold">SUB-1 // ARCHIVE_FOLDER</div>
+            <h3 class="text-2xl sm:text-3xl font-black text-white group-hover:text-[#FF5A1F] transition">بعض اللقطات من شغل التيم</h3>
+            <p class="text-xs sm:text-sm text-[#A1A1AA] max-w-xl leading-relaxed">
+              خانة مجمّعة واحدة توفّر مساحة الصفحة. اضغط هنا لفتح الألبوم بملء الشاشة والتنقّل بحرية بين جميع لقطات المشروع الـ 30 مع التكبير.
+            </p>
+          </div>
+        </div>
+
+        <div class="shrink-0 flex items-center gap-3 self-end md:self-center">
+          <span class="mono text-xs text-[#D4D4D8] border border-[#2A2A32] bg-[#1A1A1F] px-3 py-2 rounded-[2px]">30 FILES</span>
+          <span class="px-5 py-2.5 bg-[#FF5A1F] text-black font-black text-sm rounded-[2px] group-hover:bg-[#ff7340] transition">
+            بعض اللقطات من شغل التيم ↗
+          </span>
+        </div>
+      </button>
+    </section>
+
+  </main>
+
+  <!-- 10. FOOTER -->
+  <footer class="border-t border-[#2A2A32] bg-[#0B0B0C] relative z-10">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-[#8E8E99]">
+      <div class="font-bold text-[#D4D4D8]">SUB-1 // SAP-1 — هندسة الاتصالات والإلكترونيات — 2026</div>
+      <div class="mono text-center sm:text-left">
+        Designed by <span class="text-[#FF5A1F] font-bold">Ali El-Morsy</span>
+      </div>
+      <div class="mono">8-BIT BREADBOARD COMPUTER // CCE YEAR-2</div>
+    </div>
+  </footer>
+
+  <!-- FULL-SCREEN ALBUM MODAL -->
+  <div id="albumModal" role="dialog" aria-modal="true" aria-labelledby="albumTitle" onclick="closeAlbum()">
+    <div class="w-full max-w-6xl h-[92vh] panel panel-corner bg-[#0E0E11] flex flex-col overflow-hidden" onclick="event.stopPropagation()">
+      <div class="flex items-center justify-between gap-4 px-5 py-4 border-b border-[#2A2A32] bg-[#141417] shrink-0">
+        <div>
+          <div class="mono text-[10px] text-[#FF5A1F]">// FULLSCREEN_ALBUM_DRAWER</div>
+          <h3 id="albumTitle" class="text-lg sm:text-2xl font-black text-white">معرض الصور — ألبوم المشروع (30 صورة)</h3>
+        </div>
+        <button type="button" onclick="closeAlbum()" class="mono text-xs border border-[#FF5A1F]/60 bg-[#FF5A1F]/15 text-[#FF5A1F] hover:bg-[#FF5A1F] hover:text-black px-4 py-2 rounded-[2px] font-bold transition">
+          إغلاق [ESC]
+        </button>
+      </div>
+      <div id="albumGrid" class="flex-1 overflow-y-auto p-4 sm:p-6 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4"></div>
+    </div>
+  </div>
+
+  <!-- LIGHTBOX ZOOM MODAL -->
+  <div id="lightbox" role="dialog" aria-modal="true" onclick="closeLightbox()">
+    <div class="max-w-4xl w-full panel p-3 sm:p-4 bg-[#0B0B0C] space-y-3" onclick="event.stopPropagation()">
+      <div class="flex items-center justify-between gap-3 px-1">
+        <span id="lbCaption" class="mono text-xs sm:text-sm text-[#FF5A1F] font-bold"></span>
+        <button type="button" onclick="closeLightbox()" class="mono text-xs border border-[#2A2A32] px-3 py-1 hover:border-[#FF5A1F] rounded-[2px]">إغلاق [ESC]</button>
+      </div>
+      <div class="relative flex items-center justify-center bg-black border border-[#2A2A32]">
+        <button type="button" id="lbPrevBtn" onclick="stepLightbox(-1)" aria-label="الصورة السابقة" class="hidden absolute right-2 top-1/2 -translate-y-1/2 z-10 w-10 h-10 bg-black/80 border border-[#FF5A1F]/60 text-[#FF5A1F] hover:bg-[#FF5A1F] hover:text-black font-black mono rounded-[2px]">→</button>
+        <img id="lbImg" src="" alt="" class="w-full max-h-[72vh] object-contain bg-black" />
+        <button type="button" id="lbNextBtn" onclick="stepLightbox(1)" aria-label="الصورة التالية" class="hidden absolute left-2 top-1/2 -translate-y-1/2 z-10 w-10 h-10 bg-black/80 border border-[#FF5A1F]/60 text-[#FF5A1F] hover:bg-[#FF5A1F] hover:text-black font-black mono rounded-[2px]">←</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // Mobile menu
+    document.getElementById('menuBtn').addEventListener('click', () => {
+      document.getElementById('mobileNav').classList.toggle('hidden');
+    });
+    document.querySelectorAll('.mob-link').forEach((a) => {
+      a.addEventListener('click', () => document.getElementById('mobileNav').classList.add('hidden'));
+    });
+
+    // Project Tree
+    function selectTreeNode(tag, text) {
+      document.getElementById('treeDetail').textContent = `[${tag}] ${text}`;
+    }
+
+    // Teams Directory
+    const teamsData = [
+      {
+        name: 'Team 1', count: 17,
+        members: [
+          { n: 'Somia Mohamed', tag: 'Moderator - Honor Roll' },
+          { n: 'Menatallah Mohamed', tag: 'Best Member - Honor Roll' },
+          { n: 'Ali Abdelrahim Ahmed Mohamed Mahmoud', tag: 'Web Designer' },
+          { n: 'Zeyad Gamal El-Din Abdo Farag' },
+          { n: 'Mohamed Magdy Abdelwahab Fahem Abu Taha' },
+          { n: 'Rana Mohamed Rizk Hamed' },
+          { n: 'Mohamed Gad Ibrahim Gad Hassanein' },
+          { n: 'Nermin Mohamed El-Sayed El-Saeed Mohamed Selim' },
+          { n: 'Mahmoud Nabih Mohamed Nabih Kandil' },
+          { n: 'Menna Allah Alaa El-Sayed Ibrahim Saad' },
+          { n: 'Mahmoud Mohamed Mahmoud Hammam Mohamed' },
+          { n: 'Mohamed Ahmed Ahmed Ali Mohamed' },
+          { n: 'Mahmoud El-Hady Abdelshakour El-Gohary' },
+          { n: 'Mohamed Khaled Abdelazim Megahed' },
+          { n: 'Amr El-Sayed Ali Abdelfattah Abdelmaksoud' },
+          { n: 'Hady Yousry El-Sayed Ahmed El-Qatoury' },
+          { n: 'Moaz Hammad Mohamed Taha Mohamed' }
+        ]
+      },
+      {
+        name: 'Team 2', count: 18,
+        members: [
+          { n: 'Abdelgwad Elkholi', tag: 'Moderator - Honor Roll' },
+          { n: 'Sara Ata', tag: 'Best Member - Honor Roll' },
+          { n: 'Karim Bahaa El-Din Hussein Mohamed El-Sherbiny' },
+          { n: 'Hassan Samy Hassan El-Sheshtawy Mohamed El-Naggar' },
+          { n: 'Mohamed Mohamed Abdelwahab Fahem Abu Taha' },
+          { n: 'Wafaa Sherif Mohamed El-Sawy El-Metwally' },
+          { n: 'Ahmed Abdelaziz Eid Hussein Awadallah Shousha' },
+          { n: 'Youssef Saad El-Sayed Ali El-Ghamry' },
+          { n: 'Esraa Ahmed Abdelkhalek El-Husseiny' },
+          { n: 'Basant Ashraf El-Agamy El-Sayed El-Mandouh' },
+          { n: 'Mahmoud Mohamed Farouk Abdelwahed Ibrahim El-Fayoumy' },
+          { n: 'Raneem Mostafa Mohamed Refaat El-Gamal' },
+          { n: 'Naglaa Diaa Mohamed El-Sayed Salama' },
+          { n: 'Moataz Mahmoud Shaker Shalaby Ali' },
+          { n: 'Abdelrahman Ahmed Mohamed Taher Sheta' },
+          { n: 'Atef Ayman Ahmed Mohamed Ahmed Abdullah' },
+          { n: 'Kamal Ahmed Kamal Elewa' },
+          { n: 'Ahmed Hossam Salah El-Din Abdelhamid Mohamed' }
+        ]
+      },
+      {
+        name: 'Team 3', count: 16,
+        members: [
+          { n: 'Ahmed Mohy', tag: 'Moderator - Honor Roll' },
+          { n: 'Basmala Mahmoud', tag: 'Best Member - Honor Roll' },
+          { n: 'Islam Ibrahim Mohamed Shawky Mekbel' },
+          { n: 'Marwan Mohamed Zaki Nasr Ibrahim' },
+          { n: 'Nadine Sameh Mohamed Mahmoud Hegazy' },
+          { n: 'Thorya Hussein Ahmed Mohamed Abu Zaid' },
+          { n: 'Fatma Mohamed El-Sayed Mohamed El-Metwally' },
+          { n: 'Ahmed Mohamed Abdelaziz Ibrahim Metwally' },
+          { n: 'Abdelrahman' },
+          { n: 'Fouad El-Sayed Fouad Metwally Hassan' },
+          { n: 'Esraa Nabil Abdullah Mohamed Abdullah Ard' },
+          { n: 'Nour Mohamed Mohsen Fawzy Hassan' },
+          { n: 'Mohamed Mohamed Mohamed Ahmed Mohamed Farhat' },
+          { n: 'Ahmed Adel El-Khadr Mahmoud Oraid' },
+          { n: 'Amr Ragab El-Maadawy Mahmoud El-Nahas' },
+          { n: 'Abdelrahman Safwat Ahmed Soliman Mohamed' }
+        ]
+      }
+    ];
+
+    function renderTeams(query = '') {
+      const q = query.trim().toLowerCase();
+      const box = document.getElementById('teamsContainer');
+      box.innerHTML = '';
+      teamsData.forEach((t) => {
+        const list = q ? t.members.filter((m) => m.n.toLowerCase().includes(q)) : t.members;
+        if (q && !list.length) return;
+        const card = document.createElement('div');
+        card.className = 'panel p-5 space-y-3';
+        card.innerHTML = `
+          <div class="flex items-center justify-between border-b border-[#2A2A32] pb-2.5">
+            <h3 class="text-lg font-black text-white">${t.name}</h3>
+            <span class="mono text-[10px] px-2 py-0.5 bg-[#FF5A1F]/15 border border-[#FF5A1F]/40 text-[#FF5A1F]">${t.count} MEMBER</span>
+          </div>
+          <div class="space-y-2 max-h-[360px] overflow-y-auto pl-1.5 scroll-smooth">
+            ${list.map((m, idx) => `
+              <div class="px-3 py-2 rounded-[2px] flex items-center justify-between gap-2 ${m.tag ? 'bg-[#1A1311] border border-[#FF5A1F]/40' : 'bg-[#111115] border border-[#2A2A32]'}">
+                <div class="text-right flex-1">
+                  <div class="text-sm font-bold text-white">${m.n}</div>
+                  ${m.tag ? `<span class="inline-block mt-1 text-[10px] font-bold px-2 py-0.5 bg-[#FF5A1F] text-black rounded-[2px]">${m.tag}</span>` : ''}
+                </div>
+                <span class="mono text-[10px] text-[#FF5A1F]">${String(idx + 1).padStart(2, '0')}</span>
+              </div>
+            `).join('')}
+          </div>
+        `;
+        box.appendChild(card);
+      });
+    }
+    document.getElementById('teamSearch').addEventListener('input', (e) => renderTeams(e.target.value));
+    renderTeams();
+
+    // SAP-1 Simulator
+    const wbusBitsEl = document.getElementById('wbusBits');
+    for (let i = 7; i >= 0; i--) {
+      const bit = document.createElement('span');
+      bit.className = 'bus-bit';
+      bit.id = 'bit-' + i;
+      bit.textContent = '0';
+      wbusBitsEl.appendChild(bit);
+    }
+
+    const presets = {
+      add: [0x0E, 0x1F, 0xE0, 0xF0, 0,0,0,0,0,0,0,0,0,0, 14, 28],
+      sub: [0x0E, 0x2F, 0xE0, 0xF0, 0,0,0,0,0,0,0,0,0,0, 30, 12],
+      countdown: [0x0E, 0xE0, 0x2F, 0xE0, 0x2F, 0xE0, 0xF0, 0,0,0,0,0,0,0, 9, 3]
+    };
+
+    const opNames = { 0x0: 'LDA', 0x1: 'ADD', 0x2: 'SUB', 0xE: 'OUT', 0xF: 'HLT' };
+    let ram = [...presets.add];
+    let pc = 0, mar = 0, ir = 0, regA = 0, regB = 0, outReg = 0, tState = 1, halted = false, runTimer = null;
+
+    const bin8 = (v) => (v & 0xFF).toString(2).padStart(8, '0').replace(/(.{4})(.{4})/, '$1 $2');
+    const bin4 = (v) => (v & 0x0F).toString(2).padStart(4, '0');
+    const hex2 = (v) => '0x' + (v & 0xFF).toString(16).toUpperCase().padStart(2, '0');
+
+    function setBus(val, src) {
+      document.getElementById('wbusSource').textContent = src;
+      document.getElementById('wbusHex').textContent = hex2(val);
+      document.getElementById('wbusDec').textContent = 'DEC: ' + (val & 0xFF);
+      document.getElementById('wbusRail').classList.toggle('active', src !== 'IDLE');
+      for (let i = 0; i < 8; i++) {
+        const on = ((val >> i) & 1) === 1;
+        const el = document.getElementById('bit-' + i);
+        el.textContent = on ? '1' : '0';
+        el.classList.toggle('on', on);
+      }
+    }
+
+    function setSignals(activeList) {
+      document.querySelectorAll('.ctrl-led').forEach((el) => {
+        el.classList.toggle('active', activeList.includes(el.dataset.sig));
+      });
+    }
+
+    function renderRam() {
+      const grid = document.getElementById('ramGrid');
+      grid.innerHTML = '';
+      ram.forEach((val, addr) => {
+        const row = document.createElement('div');
+        row.className = `flex items-center justify-between px-2 py-1 border rounded-[2px] ${addr === mar ? 'border-[#FF5A1F] bg-[#FF5A1F]/10' : 'border-[#2A2A32] bg-[#0B0B0C]'}`;
+        row.innerHTML = `<span class="text-[#8E8E99]">0x${addr.toString(16).toUpperCase()}</span><input data-addr="${addr}" value="${val.toString(16).toUpperCase().padStart(2,'0')}" maxlength="2" class="w-9 bg-transparent text-left text-white font-bold focus:outline-none focus:text-[#FF5A1F]" />`;
+        row.querySelector('input').addEventListener('change', (e) => {
+          const parsed = parseInt(e.target.value, 16);
+          if (!Number.isNaN(parsed)) ram[addr] = parsed & 0xFF;
+          renderRam();
+        });
+        grid.appendChild(row);
+      });
+    }
+
+    function updateUI(logText = '') {
+      document.getElementById('tStateBadge').textContent = 'T' + tState;
+      document.getElementById('val-PC-bin').textContent = bin4(pc);
+      document.getElementById('val-PC-hex').textContent = '0x' + pc.toString(16).toUpperCase();
+      document.getElementById('val-PC-dec').textContent = pc;
+
+      document.getElementById('val-MAR-bin').textContent = bin4(mar);
+      document.getElementById('val-MAR-hex').textContent = '0x' + mar.toString(16).toUpperCase();
+      document.getElementById('val-MAR-dec').textContent = mar;
+
+      const op = (ir >> 4) & 0xF, arg = ir & 0xF;
+      document.getElementById('val-IR-bin').textContent = bin8(ir);
+      document.getElementById('val-IR-asm').textContent = `${opNames[op] || 'NOP'} ${arg}`;
+      document.getElementById('val-IR-hex').textContent = 'HEX: ' + hex2(ir);
+      document.getElementById('val-IR-dec').textContent = 'DEC: ' + ir;
+
+      document.getElementById('val-A-bin').textContent = bin8(regA);
+      document.getElementById('val-A-hex').textContent = hex2(regA);
+      document.getElementById('val-A-dec').textContent = regA;
+
+      document.getElementById('val-B-bin').textContent = bin8(regB);
+      document.getElementById('val-B-hex').textContent = hex2(regB);
+      document.getElementById('val-B-dec').textContent = regB;
+
+      const isSub = op === 0x2;
+      const aluVal = (isSub ? (regA - regB) : (regA + regB)) & 0xFF;
+      document.getElementById('alu-mode').textContent = isSub ? 'SU=1 (SUB)' : 'SU=0 (ADD)';
+      document.getElementById('val-ALU-bin').textContent = bin8(aluVal);
+      document.getElementById('val-ALU-hex').textContent = hex2(aluVal);
+      document.getElementById('val-ALU-dec').textContent = aluVal;
+
+      document.getElementById('val-OUT-bin').textContent = bin8(outReg);
+      document.getElementById('val-OUT-hex').textContent = 'HEX: ' + hex2(outReg);
+      document.getElementById('val-OUT-dec').textContent = String(outReg).padStart(2, '0');
+
+      document.getElementById('haltedBadge').classList.toggle('hidden', !halted);
+      if (logText) document.getElementById('execLog').innerHTML = logText;
+      renderRam();
+    }
+
+    function stepSim() {
+      if (halted) return;
+      const op = (ir >> 4) & 0xF, arg = ir & 0xF;
+      let log = '';
+      if (tState === 1) {
+        mar = pc;
+        setBus(pc, 'PC → MAR');
+        setSignals(['Ep', 'Lm']);
+        log = `T1 (Address): نقل عنوان الأمر من PC (${pc}) إلى MAR`;
+      } else if (tState === 2) {
+        pc = (pc + 1) & 0xF;
+        setBus(0, 'IDLE');
+        setSignals(['Cp']);
+        log = `T2 (Increment): زيادة Program Counter إلى ${pc}`;
+      } else if (tState === 3) {
+        ir = ram[mar] & 0xFF;
+        setBus(ir, 'RAM → IR');
+        setSignals(['Ce', 'Li']);
+        log = `T3 (Memory): جلب التعليمة ${hex2(ir)} إلى Instruction Register`;
+      } else if (tState === 4) {
+        if (op === 0x0 || op === 0x1 || op === 0x2) {
+          mar = arg; setBus(arg, 'IR → MAR'); setSignals(['Ei', 'Lm']);
+          log = `T4 (Execute): إرسال العنوان 0x${arg.toString(16).toUpperCase()} إلى MAR`;
+        } else if (op === 0xE) {
+          outReg = regA; setBus(regA, 'A → OUT'); setSignals(['Ea', 'Lo']);
+          log = `T4 (Output): إخراج القيمة ${regA} إلى شاشة العرض`;
+        } else if (op === 0xF) {
+          halted = true; stopRun(); setBus(0, 'IDLE'); setSignals([]);
+          log = `T4 (HALT): تم تنفيذ أمر الإيقاف HLT.`;
+        } else {
+          setBus(0, 'IDLE'); setSignals([]); log = `T4: NOP`;
+        }
+      } else if (tState === 5) {
+        if (op === 0x0) {
+          regA = ram[mar]; setBus(regA, 'RAM → A'); setSignals(['Ce', 'La']);
+          log = `T5 (LDA): تحميل القيمة ${regA} في A Register`;
+        } else if (op === 0x1 || op === 0x2) {
+          regB = ram[mar]; setBus(regB, 'RAM → B'); setSignals(['Ce', 'Lb']);
+          log = `T5 (${opNames[op]}): تحميل القيمة ${regB} في B Register`;
+        } else {
+          setBus(0, 'IDLE'); setSignals([]); log = `T5: NOP`;
+        }
+      } else if (tState === 6) {
+        if (op === 0x1) {
+          regA = (regA + regB) & 0xFF; setBus(regA, 'ALU → A'); setSignals(['Eu', 'La']);
+          log = `T6 (ADD): حفظ ناتج الجمع (${regA}) في A Register`;
+        } else if (op === 0x2) {
+          regA = (regA - regB) & 0xFF; setBus(regA, 'ALU → A'); setSignals(['Su', 'Eu', 'La']);
+          log = `T6 (SUB): حفظ ناتج الطرح (${regA}) في A Register`;
+        } else {
+          setBus(0, 'IDLE'); setSignals([]); log = `T6: نهاية الدورة`;
+        }
+      }
+      tState = (tState % 6) + 1;
+      updateUI(log);
+    }
+
+    function stopRun() {
+      if (runTimer) { clearInterval(runTimer); runTimer = null; }
+      document.getElementById('runBtn').textContent = 'Run (تشغيل)';
+    }
+    function resetSim() {
+      stopRun();
+      const key = document.getElementById('presetSelect').value;
+      ram = [...(presets[key] || presets.add)];
+      pc = 0; mar = 0; ir = 0; regA = 0; regB = 0; outReg = 0; tState = 1; halted = false;
+      setBus(0, 'IDLE');
+      setSignals([]);
+      updateUI('تمت إعادة التعيين — اضغط <span class="text-[#FF5A1F]">Step</span> أو <span class="text-[#FF5A1F]">Run</span> لبدء دورة الجلب والتنفيذ.');
+    }
+
+    document.getElementById('stepBtn').addEventListener('click', stepSim);
+    document.getElementById('resetBtn').addEventListener('click', resetSim);
+    document.getElementById('presetSelect').addEventListener('change', resetSim);
+    document.getElementById('runBtn').addEventListener('click', () => {
+      if (runTimer) {
+        stopRun();
+      } else {
+        if (halted) resetSim();
+        const speed = Number(document.getElementById('speedSlider').value) || 650;
+        runTimer = setInterval(() => {
+          if (halted) stopRun();
+          else stepSim();
+        }, speed);
+        document.getElementById('runBtn').textContent = 'Pause (إيقاف)';
+      }
+    });
+    document.getElementById('speedSlider').addEventListener('input', (e) => {
+      const speed = Number(e.target.value);
+      document.getElementById('speedLabel').textContent = speed + 'ms';
+      if (runTimer) {
+        stopRun();
+        runTimer = setInterval(() => {
+          if (halted) stopRun();
+          else stepSim();
+        }, speed);
+        document.getElementById('runBtn').textContent = 'Pause (إيقاف)';
+      }
+    });
+    resetSim();
+
+    // Album & Lightbox (30 photos - Exact filenames from folder)
+    const albumFiles = [
+      'WhatsApp Image 2026-12-24 at 12.34.51 AM.jpeg',
+      'WhatsApp Image 2026-12-24 at 12.34.51 AM (1).jpeg',
+      'WhatsApp Image 2026-12-24 at 12.34.52 AM.jpeg',
+      'WhatsApp Image 2026-12-24 at 12.34.52 AM (1).jpeg',
+      'WhatsApp Image 2026-12-24 at 12.34.52 AM (2).jpeg',
+      'WhatsApp Image 2026-12-24 at 12.34.52 AM (3).jpeg',
+      'WhatsApp Image 2026-12-24 at 12.34.52 AM (4).jpeg',
+      'WhatsApp Image 2026-12-24 at 12.34.53 AM.jpeg',
+      'WhatsApp Image 2026-12-24 at 12.34.53 AM (1).jpeg',
+      'WhatsApp Image 2026-12-24 at 12.34.53 AM (2).jpeg',
+      'WhatsApp Image 2026-12-24 at 12.34.53 AM (3).jpeg',
+      'WhatsApp Image 2026-12-24 at 12.34.53 AM (4).jpeg',
+      'WhatsApp Image 2026-12-24 at 12.34.54 AM.jpeg',
+      'WhatsApp Image 2026-12-24 at 12.34.54 AM (1).jpeg',
+      'WhatsApp Image 2026-12-24 at 12.34.54 AM (2).jpeg',
+      'WhatsApp Image 2026-12-24 at 12.34.54 AM (3).jpeg',
+      'WhatsApp Image 2026-12-24 at 12.34.54 AM (4).jpeg',
+      'WhatsApp Image 2026-12-24 at 12.34.55 AM.jpeg',
+      'WhatsApp Image 2026-12-24 at 12.34.55 AM (1).jpeg',
+      'WhatsApp Image 2026-12-24 at 12.34.55 AM (2).jpeg',
+      'WhatsApp Image 2026-12-24 at 12.34.55 AM (3).jpeg',
+      'WhatsApp Image 2026-12-24 at 12.34.55 AM (4).jpeg',
+      'WhatsApp Image 2026-12-24 at 12.34.56 AM.jpeg',
+      'WhatsApp Image 2026-12-24 at 12.34.56 AM (1).jpeg',
+      'WhatsApp Image 2026-12-24 at 12.34.56 AM (2).jpeg',
+      'WhatsApp Image 2026-12-24 at 12.34.56 AM (3).jpeg',
+      'WhatsApp Image 2026-12-24 at 12.34.56 AM (4).jpeg',
+      'WhatsApp Image 2026-12-24 at 12.34.57 AM.jpeg',
+      'WhatsApp Image 2026-12-24 at 12.34.57 AM (1).jpeg',
+      'WhatsApp Image 2026-12-24 at 12.34.57 AM (2).jpeg'
+    ];
+    let lbIndex = -1;
+    const albumGrid = document.getElementById('albumGrid');
+    albumFiles.forEach((f, i) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'bg-[#141417] border border-[#2A2A32] hover:border-[#FF5A1F] overflow-hidden rounded-[2px] text-right transition';
+      btn.onclick = () => openAlbumPhoto(i);
+      btn.innerHTML = `<img src="${f}" loading="lazy" alt="صورة ${i + 1}" class="w-full h-36 object-cover bg-black" onerror="this.src='https://placehold.co/320x200/141417/FF5A1F?text=${i+1}'" /><div class="p-2 mono text-[10px] text-[#A1A1AA]">${String(i + 1).padStart(2, '0')} // ${f}</div>`;
+      albumGrid.appendChild(btn);
+    });
+
+    function openAlbum() { document.getElementById('albumModal').classList.add('open'); }
+    function closeAlbum() { document.getElementById('albumModal').classList.remove('open'); }
+
+    function openLightbox(src, caption) {
+      lbIndex = -1;
+      document.getElementById('lbImg').src = src;
+      document.getElementById('lbCaption').textContent = caption;
+      document.getElementById('lbPrevBtn').classList.add('hidden');
+      document.getElementById('lbNextBtn').classList.add('hidden');
+      document.getElementById('lightbox').classList.add('open');
+    }
+    function openAlbumPhoto(idx) {
+      lbIndex = idx;
+      document.getElementById('lbImg').src = albumFiles[idx];
+      document.getElementById('lbCaption').textContent = `${idx + 1} / ${albumFiles.length} — ${albumFiles[idx]}`;
+      document.getElementById('lbPrevBtn').classList.remove('hidden');
+      document.getElementById('lbNextBtn').classList.remove('hidden');
+      document.getElementById('lightbox').classList.add('open');
+    }
+    function stepLightbox(dir) {
+      if (lbIndex < 0) return;
+      openAlbumPhoto((lbIndex + dir + albumFiles.length) % albumFiles.length);
+    }
+    function closeLightbox() { document.getElementById('lightbox').classList.remove('open'); }
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') { closeLightbox(); closeAlbum(); }
+      if (lbIndex >= 0 && document.getElementById('lightbox').classList.contains('open')) {
+        if (e.key === 'ArrowLeft') stepLightbox(1);
+        if (e.key === 'ArrowRight') stepLightbox(-1);
+      }
+    });
+  </script>
+</body>
+</html>
